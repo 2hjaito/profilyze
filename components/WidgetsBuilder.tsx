@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { FiCheck, FiCopy, FiRefreshCw } from "react-icons/fi";
 import { kitThemes } from "@/lib/cards/kit-meta";
 import { themes } from "@/lib/cards/render";
+import { contrib3dThemes } from "@/lib/cards/contrib3d";
 import { duolingoThemes } from "@/lib/cards/duolingo";
 import { buildDuolingoPath, duolingoStatusPath, readDuolingoSnapshot, type DuolingoSnapshot } from "@/lib/cards/duolingo-preview";
 import { palettes } from "@/lib/cards/terminal";
@@ -117,6 +118,13 @@ export default function WidgetsBuilder() {
     duoStreak: true,
     duoMessage: true,
     duoArt: true,
+    c3dTheme: "night-view",
+    c3dLight: "day-view",
+    c3dMode: "auto",
+    c3dRadar: true,
+    c3dLanguages: true,
+    c3dSky: true,
+    c3dAnimate: true,
   });
   const { user, theme, hideBorder, transparent } = opts;
   const setOpt = <K extends keyof typeof opts>(k: K) => (v: (typeof opts)[K]) => setOpts((o) => ({ ...o, [k]: v }));
@@ -190,6 +198,28 @@ export default function WidgetsBuilder() {
     }, preview ? duoStatus.data : undefined);
   };
 
+  const contrib3dPath = (theme: string) => {
+    if (!debouncedUser) return "";
+    const p = new URLSearchParams({ user: debouncedUser, theme });
+    const hide = [!opts.c3dRadar && "radar", !opts.c3dLanguages && "languages", !opts.c3dSky && "sky"].filter(Boolean).join(",");
+    if (hide) p.set("hide", hide);
+    if (!opts.c3dAnimate) p.set("animate", "false");
+    return `/api/contrib3d?${p}`;
+  };
+  const c3dAuto = opts.c3dMode === "auto";
+  const c3dDarkPath = contrib3dPath(opts.c3dTheme);
+  const c3dLightPath = c3dAuto ? contrib3dPath(opts.c3dLight) : "";
+  /** "Follow GitHub's theme" gives a <picture>: GitHub shows the dark copy in dark mode, the light one otherwise. */
+  const c3dSnippet = !c3dDarkPath
+    ? ""
+    : c3dAuto
+      ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${SITE_URL}${c3dDarkPath}" /><img src="${SITE_URL}${c3dLightPath}" alt="3D contributions" width="100%" /></picture>`
+      : `<img src="${SITE_URL}${c3dDarkPath}" alt="3D contributions" width="100%" />`;
+  const c3dOptions = (light?: boolean) =>
+    Object.entries(contrib3dThemes)
+      .filter(([, t]) => light === undefined || !!t.light === light)
+      .map(([value, t]) => ({ value, label: t.label }));
+
   const query = (card: string) => {
     const p = new URLSearchParams({ user: debouncedUser, theme });
     if (hideBorder) p.set("hide_border", "true");
@@ -247,6 +277,36 @@ export default function WidgetsBuilder() {
             { value: "light", label: "Always light" },
           ]} onChange={setOpt("kitMode")} />
         </Panel>
+        <Panel title="3D contributions" className="mt-4">
+          <Select
+            label="Colours"
+            value={opts.c3dMode}
+            options={[
+              { value: "auto", label: "Follow GitHub's theme" },
+              { value: "fixed", label: "Always one theme" },
+            ]}
+            onChange={(v) => {
+              // Coming back to auto with a light theme picked: move it to the light slot.
+              const t = contrib3dThemes[opts.c3dTheme];
+              if (v === "auto" && t?.light) setOpts((o) => ({ ...o, c3dMode: v, c3dTheme: t.pair, c3dLight: opts.c3dTheme }));
+              else setOpt("c3dMode")(v);
+            }}
+          />
+          <Select
+            label={c3dAuto ? "Theme in dark mode" : "Theme"}
+            value={opts.c3dTheme}
+            options={c3dOptions(c3dAuto ? false : undefined)}
+            onChange={(v) =>
+              // Picking a dark theme suggests its light partner; the light one can still be changed after.
+              setOpts((o) => ({ ...o, c3dTheme: v, ...(c3dAuto ? { c3dLight: contrib3dThemes[v]?.pair ?? o.c3dLight } : {}) }))
+            }
+          />
+          {c3dAuto && <Select label="Theme in light mode" value={opts.c3dLight} options={c3dOptions(true)} onChange={setOpt("c3dLight")} />}
+          <Toggle label="Radar of commits, issues, PRs, reviews" checked={opts.c3dRadar} onChange={setOpt("c3dRadar")} />
+          <Toggle label="Language donut" checked={opts.c3dLanguages} onChange={setOpt("c3dLanguages")} />
+          <Toggle label="Stars and moon (night themes)" checked={opts.c3dSky} onChange={setOpt("c3dSky")} />
+          <Toggle label="Animate (bars rise on load)" checked={opts.c3dAnimate} onChange={setOpt("c3dAnimate")} />
+        </Panel>
         <Panel title="Duolingo" className="mt-4">
           <Select label="Language" value={opts.duoLang} options={[
             { value: "en", label: "English" },
@@ -276,6 +336,18 @@ export default function WidgetsBuilder() {
 
       <div className="space-y-4">
         {CARDS.map((c) => <Card key={c.id} title={c.title} desc={c.desc} path={userReady && debouncedUser ? query(c.id) : ""} />)}
+        <Card
+          title="3D contributions"
+          desc={
+            c3dAuto
+              ? "Dark and light copies in one <picture>; GitHub shows the one that matches the viewer's theme."
+              : "The last year as an isometric city, with a radar of your work, languages and totals."
+          }
+          path={c3dDarkPath}
+          extraPath={c3dLightPath}
+          snippet={c3dSnippet}
+          copyLabel="Copy HTML"
+        />
         {TERMINAL_CARDS.map((c) => <Card key={c.id} title={c.title} desc={c.desc} path={terminalQuery(c.id)} />)}
         {Object.entries(duolingoThemes).map(([look, t]) => {
           const livePath = duoPath(look);
@@ -310,8 +382,10 @@ function PreviewImage({ path, title }: { path: string; title: string }) {
   );
 }
 
-function Card({ title, desc, path, snippet, copyLabel = "Copy Markdown", pendingText = "Enter a username or repository to preview this card.", error }: {
+function Card({ title, desc, path, extraPath, snippet, copyLabel = "Copy Markdown", pendingText = "Enter a username or repository to preview this card.", error }: {
   title: string; desc: string; path: string; snippet?: string; copyLabel?: string; pendingText?: string; error?: string;
+  /** A second preview under the first, e.g. the light copy of a <picture>. */
+  extraPath?: string;
 }) {
   const [copied, setCopied] = useState("");
   const [copyError, setCopyError] = useState(false);
@@ -348,6 +422,11 @@ function Card({ title, desc, path, snippet, copyLabel = "Copy Markdown", pending
           : path ? <PreviewImage key={path} path={path} title={title} />
           : <p role="status" className="text-xs text-muted">{pendingText}</p>}
       </div>
+      {extraPath && !error && (
+        <div className="flex items-center justify-center overflow-x-auto border-t border-line bg-white p-4">
+          <PreviewImage key={extraPath} path={extraPath} title={`${title} (light)`} />
+        </div>
+      )}
     </section>
   );
 }

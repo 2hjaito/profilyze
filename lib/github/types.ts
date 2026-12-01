@@ -14,6 +14,9 @@ export type GithubData = {
   prs?: number;
   issues?: number;
   contributedTo?: number;
+  forks?: number; // forks of your own repositories
+  /** Contributions of each kind in the last year (GraphQL only). */
+  year?: { commits: number; issues: number; prs: number; reviews: number; repos: number };
   languages?: { name: string; color: string; size: number }[];
   // Always available (GraphQL or the public contributions page).
   calendar: ContributionDay[]; // rolling last year, oldest first
