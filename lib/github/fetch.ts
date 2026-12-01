@@ -101,9 +101,9 @@ const MAIN_QUERY = `query($login: String!) {
     repositoriesContributedTo(contributionTypes: [COMMIT, PULL_REQUEST, ISSUE, REPOSITORY]) { totalCount }
     repositories(ownerAffiliations: OWNER, isFork: false, first: 100, orderBy: {field: STARGAZERS, direction: DESC}) {
       totalCount
-      nodes { stargazerCount languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name color } } } }
+      nodes { stargazerCount forkCount languages(first: 10, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name color } } } }
     }
-    contributionsCollection { totalCommitContributions restrictedContributionsCount contributionYears ${CALENDAR_FIELDS} }
+    contributionsCollection { totalCommitContributions restrictedContributionsCount totalIssueContributions totalPullRequestContributions totalPullRequestReviewContributions totalRepositoryContributions contributionYears ${CALENDAR_FIELDS} }
   }
 }`;
 
@@ -120,12 +120,17 @@ type MainResult = {
       totalCount: number;
       nodes: {
         stargazerCount: number;
+        forkCount: number;
         languages: { edges: { size: number; node: { name: string; color: string | null } }[] };
       }[];
     };
     contributionsCollection: {
       totalCommitContributions: number;
       restrictedContributionsCount: number;
+      totalIssueContributions: number;
+      totalPullRequestContributions: number;
+      totalPullRequestReviewContributions: number;
+      totalRepositoryContributions: number;
       contributionYears: number[];
       contributionCalendar: GqlCalendar;
     };
@@ -179,6 +184,14 @@ async function fetchGraphql(login: string, token: string): Promise<GithubData> {
     prs: user.pullRequests.totalCount,
     issues: user.issues.totalCount,
     contributedTo: user.repositoriesContributedTo.totalCount,
+    forks: user.repositories.nodes.reduce((n, r) => n + r.forkCount, 0),
+    year: {
+      commits: cc.totalCommitContributions + cc.restrictedContributionsCount,
+      issues: cc.totalIssueContributions,
+      prs: cc.totalPullRequestContributions,
+      reviews: cc.totalPullRequestReviewContributions,
+      repos: cc.totalRepositoryContributions,
+    },
     languages: [...langs.values()].sort((a, b) => b.size - a.size),
     calendar,
     contribs: cc.contributionCalendar.totalContributions,
