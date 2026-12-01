@@ -1,4 +1,4 @@
-// Duolingo streak card in two looks: white with a flame, or orange with the owl.
+// Duolingo streak cards: lava, mascot, flame, and orange owl.
 // Pure SVG; Inter is injected by embedCardFonts.
 
 import { escapeXml as esc } from "../banner/render";
@@ -26,10 +26,41 @@ const flame = `<path d="M54 2C62 24 98 42 98 80c0 24-20 38-46 38S6 104 6 80c0-20
   `<path d="M16 10c4 6 8 10 8 15a8 8 0 0 1-16 0c0-5 4-9 8-15z" fill="#ff9600"/>`;
 
 export type DuolingoLang = "en" | "vi";
-/** What the card shows: the username label, the streak number, the message, and the picture. */
-export type DuolingoShow = { name?: string; streak: boolean; message: boolean; art: boolean };
+/** `name` is the Duolingo account; `githubName` is an independent display label. */
+export type DuolingoShow = { name?: string; githubName?: string; streak: boolean; message: boolean; art: boolean };
 export const DEFAULT_SHOW: DuolingoShow = { streak: true, message: true, art: true };
-const label = (name: string) => `@${name.length > 24 ? `${name.slice(0, 23)}…` : name}`;
+
+/** Reserve a separate header so account labels never overlap the original card body. */
+function accountHeader(
+  show: DuolingoShow,
+  width: number,
+  padding: number,
+  rowHeight: number,
+  fontSize: number,
+  fill: string,
+  centered = false,
+) {
+  const accounts = [
+    { platform: "GitHub", name: show.githubName?.trim() },
+    { platform: "Duolingo", name: show.name?.trim() },
+  ].filter((account): account is { platform: string; name: string } => !!account.name);
+  if (!accounts.length) return { height: 0, svg: "" };
+
+  const maxWidth = width - padding * 2;
+  const svg = accounts.map(({ platform, name }, index) => {
+    // SVG text cannot use CSS text-overflow. Keep a readable cap and fit long
+    // labels inside their reserved width; the title retains the full account.
+    const chars = Array.from(name);
+    const shortName = chars.length > 24 ? `${chars.slice(0, 23).join("")}…` : name;
+    const label = `${platform}: @${shortName}`;
+    const fit = label.length > 24
+      ? ` textLength="${Math.min(maxWidth, label.length * fontSize * 0.62).toFixed(1)}" lengthAdjust="spacingAndGlyphs"`
+      : "";
+    return `<text x="${centered ? width / 2 : padding}" y="${(index + 1) * rowHeight}"${centered ? ' text-anchor="middle"' : ""} font-size="${fontSize}" font-weight="600" fill="${fill}"${fit}><title>${esc(`${platform}: @${name}`)}</title>${esc(label)}</text>`;
+  }).join("");
+
+  return { height: accounts.length * rowHeight + Math.round(rowHeight / 2), svg };
+}
 
 /** How the mascot feels: done today, not yet, evening and still nothing (urgent), or no streak left (lost). */
 export type DuolingoState = "done" | "todo" | "urgent" | "lost";
@@ -105,8 +136,10 @@ const lavaDrop = (x: number, y: number, w: number) =>
 
 function mascotCard(streak: number, state: DuolingoState, lang: DuolingoLang, show: DuolingoShow) {
   const W = 400;
-  const H = 280;
+  const bodyHeight = 280;
   const L = LOOKS[state];
+  const header = accountHeader(show, W, 24, 28, 16, L.msg, true);
+  const H = bodyHeight + header.height;
   const size = String(streak).length > 3 ? 40 : 46;
   const numW = String(streak).length * size * 0.6;
   const x0 = (W - (30 + 8 + numW)) / 2;
@@ -117,18 +150,14 @@ function mascotCard(streak: number, state: DuolingoState, lang: DuolingoLang, sh
       lavaDrop(40, 150, 60) + lavaDrop(120, 200, 34) + lavaDrop(300, 130, 70) + lavaDrop(352, 210, 40) +
       sparkle(76, 120, 4, "#ffe08a") + sparkle(334, 108, 3, "#ffe08a") + sparkle(96, 236, 3, "#ffe08a"),
     todo:
-      `<path d="M150 0H250L340 ${H}H60Z" fill="url(#beam)"/>` +
+      `<path d="M150 0H250L340 ${bodyHeight}H60Z" fill="url(#beam)"/>` +
       sparkle(78, 176, 9, "#4aa8ff") + sparkle(98, 222, 6, "#c77dff") + sparkle(314, 168, 6, "#ffd24a") + sparkle(332, 204, 11, "#ff6ad5"),
     urgent: sparkle(70, 190, 5, "#8fc2ff") + sparkle(340, 176, 4, "#8fc2ff") + sparkle(320, 230, 3, "#8fc2ff"),
     lost: "",
   }[state];
-  // Stack what's switched on from the top: name, flame + number, message.
+  // Keep the original body coordinates. The reserved account header is separate.
   let y = 22;
   let top = "";
-  if (show.name) {
-    top += `<text x="${W / 2}" y="${y + 16}" text-anchor="middle" font-size="17" font-weight="600" fill="${L.msg}" fill-opacity=".9">${esc(label(show.name))}</text>`;
-    y += 32;
-  }
   if (show.streak) {
     const badge =
       state === "urgent"
@@ -151,30 +180,37 @@ function mascotCard(streak: number, state: DuolingoState, lang: DuolingoLang, sh
 </defs>
 <g clip-path="url(#c)">
 <rect width="${W}" height="${H}" fill="url(#bg)"/>
+<g transform="translate(0 ${header.height})">
 ${scene}
 ${show.art ? mascot(state) : ""}
 </g>
-${top}
+</g>
+${header.svg}
+<g transform="translate(0 ${header.height})">${top}</g>
 </svg>`;
 }
 
 /** The lava scene with the streak painted on the stone the owl stands on. */
 function lavaCard(streak: number, show: DuolingoShow) {
   const W = 900;
-  const H = 600;
+  const bodyHeight = 600;
+  const header = accountHeader(show, W, 44, 54, 32, "#ffffff");
+  const H = bodyHeight + header.height;
   const digits = String(streak).length;
   const size = digits <= 2 ? 72 : digits === 3 ? 62 : digits === 4 ? 50 : 40;
   const aria = `${streak} day Duolingo streak`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="450" height="300" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" ${FONT}>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="450" height="${H / 2}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}" ${FONT}>
 <title>${esc(aria)}</title>
 <style></style>
 <clipPath id="c"><rect width="${W}" height="${H}" rx="44"/></clipPath>
 <g clip-path="url(#c)">
 <rect width="${W}" height="${H}" fill="#ff6a35"/>
-${show.art ? `<image href="${LAVA_JPEG}" width="${W}" height="${H}"/>` : ""}
+<g transform="translate(0 ${header.height})">
+${show.art ? `<image href="${LAVA_JPEG}" width="${W}" height="${bodyHeight}"/>` : ""}
 </g>
-${show.name ? `<text x="44" y="84" font-size="40" font-weight="700" fill="#ffffff">${esc(label(show.name))}</text>` : ""}
-${show.streak ? `<text x="318" y="${330 + size * 0.2}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#ffffff" stroke="#4a2f2d" stroke-width="10" stroke-linejoin="round" paint-order="stroke">${streak}</text>` : ""}
+</g>
+${header.svg}
+<g transform="translate(0 ${header.height})">${show.streak ? `<text x="318" y="${330 + size * 0.2}" text-anchor="middle" font-size="${size}" font-weight="700" fill="#ffffff" stroke="#4a2f2d" stroke-width="10" stroke-linejoin="round" paint-order="stroke">${streak}</text>` : ""}</g>
 </svg>`;
 }
 
@@ -185,6 +221,8 @@ export function duolingoCard(streak: number, theme: DuolingoTheme, state: Duolin
   const bg = light ? "#ffffff" : "#ff9600";
   const text = light ? "#ff9600" : "#ffffff";
   const edge = light ? "#ff9600" : "#e08400";
+  const header = accountHeader(show, S, 28, 26, 14, text);
+  const H = S + header.height;
   const digits = String(streak).length;
   const size = digits <= 2 ? 80 : digits === 3 ? 72 : digits === 4 ? 58 : 46;
   const art = light
@@ -193,21 +231,25 @@ export function duolingoCard(streak: number, theme: DuolingoTheme, state: Duolin
       `<circle cx="262" cy="248" r="48" fill="#ffc800" fill-opacity=".22"/>` +
       `<g transform="translate(118 103) scale(.7)">${mascot("done")}</g>`;
   const aria = `${streak} day language learning streak on Duolingo`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}" role="img" aria-label="${esc(aria)}" ${FONT}>
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${H}" viewBox="0 0 ${S} ${H}" role="img" aria-label="${esc(aria)}" ${FONT}>
 <title>${esc(aria)}</title>
 <style></style>
 <defs><linearGradient id="owl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d6e61a"/><stop offset=".14" stop-color="#a3c81c"/><stop offset="1" stop-color="#7cae1c"/></linearGradient></defs>
-<clipPath id="c"><rect width="${S}" height="${S}" rx="20"/></clipPath>
+<clipPath id="c"><rect width="${S}" height="${H}" rx="20"/></clipPath>
 <g clip-path="url(#c)">
-<rect width="${S}" height="${S}" fill="${bg}"/>
+<rect width="${S}" height="${H}" fill="${bg}"/>
+<g transform="translate(0 ${header.height})">
 ${show.art ? art : ""}
 </g>
-${light ? `<rect x=".5" y=".5" width="${S - 1}" height="${S - 1}" rx="20" fill="none" stroke="#e5e5e5"/>` : ""}
-${show.name ? `<text x="28" y="46" font-size="18" font-weight="700" fill="${text}">${esc(label(show.name))}</text>` : ""}
+</g>
+${light ? `<rect x=".5" y=".5" width="${S - 1}" height="${H - 1}" rx="20" fill="none" stroke="#e5e5e5"/>` : ""}
+${header.svg}
+<g transform="translate(0 ${header.height})">
 ${show.streak ? `<text x="28" y="84" font-size="22" font-weight="700" fill="${text}">I’m on a</text>
 <text x="28" y="${84 + size * 0.95}" font-size="${size}" font-weight="700" fill="#ffffff" stroke="${edge}" stroke-width="${Math.round(size / 7)}" stroke-linejoin="round" paint-order="stroke">${streak}</text>` : ""}
 ${show.message ? `<text x="28" y="${show.streak ? 84 + size * 0.95 + 44 : 130}" font-size="22" font-weight="700" fill="${text}">day language</text>
 <text x="28" y="${show.streak ? 84 + size * 0.95 + 70 : 156}" font-size="22" font-weight="700" fill="${text}">learning streak!</text>` : ""}
 <text x="28" y="${S - 28}" font-size="26" font-weight="700" letter-spacing="-.5" fill="${LOGO[theme]}">duolingo</text>
+</g>
 </svg>`;
 }
