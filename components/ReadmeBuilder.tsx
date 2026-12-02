@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FiArrowDown, FiArrowUp, FiCheck, FiCopy, FiDownload, FiEdit2, FiPlus, FiTrash2, FiUser, FiX } from "react-icons/fi";
 import { encodeConfig } from "@/lib/banner/codec";
 import { bannerQuery, DEFAULT_CONFIG, parseConfig, type BannerConfig } from "@/lib/banner/schema";
+import { contrib3dThemes } from "@/lib/cards/contrib3d";
 import { kitThemes } from "@/lib/cards/kit-meta";
 import { themes } from "@/lib/cards/render";
 import { palettes } from "@/lib/cards/terminal";
@@ -331,8 +332,21 @@ function buildMarkdown(s: ReadmeState, bannerQs: string) {
     },
 
     widgets() {
-      if (!user || !(s.streak || s.graph || s.stats || s.languages || s.activity)) return;
+      if (!user || !(s.streak || s.graph || s.stats || s.languages || s.activity || s.contrib3d)) return;
       heading("GitHub activity", "widgets");
+      if (s.contrib3d) {
+        // The chosen theme may be dark or light; its partner is the copy for the other scheme.
+        const chosen = contrib3dThemes[s.contrib3dTheme] ? s.contrib3dTheme : "night-view";
+        const partner = contrib3dThemes[chosen].pair;
+        const [dark, light] = contrib3dThemes[chosen].light ? [partner, chosen] : [chosen, partner];
+        const url = (theme: string) => api(`contrib3d?user=${encodeURIComponent(user)}&theme=${theme}`);
+        const alt = `${user}'s contributions in 3D`;
+        out.push(
+          s.cardMode === "auto"
+            ? `<p><picture><source media="(prefers-color-scheme: dark)" srcset="${url(dark)}" /><img src="${url(light)}" alt="${attr(alt)}" width="100%" /></picture></p>`
+            : `<p><img src="${url(s.cardMode === "light" ? light : dark)}" alt="${attr(alt)}" width="100%" /></p>`,
+        );
+      }
       if (s.activity) {
         const q = cardQuery(
           [
@@ -1033,7 +1047,19 @@ function SectionBody({
             <Toggle label={t.stats} checked={s.stats} onChange={(v) => set("stats", v)} />
             <Toggle label={t.languages} checked={s.languages} onChange={(v) => set("languages", v)} />
             <Toggle label={t.activity} checked={s.activity} onChange={(v) => set("activity", v)} />
+            <Toggle label={t.contrib3d} checked={s.contrib3d} onChange={(v) => set("contrib3d", v)} />
           </div>
+          {s.contrib3d && (
+            <>
+              <Select
+                label={t.contrib3dTheme}
+                value={s.contrib3dTheme}
+                options={Object.entries(contrib3dThemes).map(([value, th]) => ({ value, label: th.label }))}
+                onChange={(v) => set("contrib3dTheme", v)}
+              />
+              <p className="text-xs text-zinc-500">{t.contrib3dHint}</p>
+            </>
+          )}
           {s.kit !== "off" && <p className="text-xs text-muted">{t.kitWidgetsHint}</p>}
           <Select
             label={t.theme}
