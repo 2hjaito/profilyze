@@ -77,6 +77,9 @@ export type ReadmeState = {
   stats: boolean;
   languages: boolean;
   activity: boolean;
+  /** The 3D contributions card; its theme is the dark one, the light copy uses the theme's partner. */
+  contrib3d: boolean;
+  contrib3dTheme: string;
   theme: string;
   // links / closing
   links: Links;
@@ -506,6 +509,8 @@ export const INITIAL: ReadmeState = {
   stats: true,
   languages: true,
   activity: false,
+  contrib3d: false,
+  contrib3dTheme: "night-view",
   theme: "github-dark",
   links: { website: AUTHOR.site.replace(/^https?:\/\//, ""), github: "", linkedin: "", x: "", youtube: "", email: "" },
   badgeStyle: "for-the-badge",
