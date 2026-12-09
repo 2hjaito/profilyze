@@ -125,6 +125,7 @@ export default function WidgetsBuilder() {
     c3dLanguages: true,
     c3dSky: true,
     c3dAnimate: true,
+    metricsBio: "",
   });
   const { user, theme, hideBorder, transparent } = opts;
   const setOpt = <K extends keyof typeof opts>(k: K) => (v: (typeof opts)[K]) => setOpts((o) => ({ ...o, [k]: v }));
@@ -215,6 +216,9 @@ export default function WidgetsBuilder() {
     : c3dAuto
       ? `<picture><source media="(prefers-color-scheme: dark)" srcset="${SITE_URL}${c3dDarkPath}" /><img src="${SITE_URL}${c3dLightPath}" alt="3D contributions" width="100%" /></picture>`
       : `<img src="${SITE_URL}${c3dDarkPath}" alt="3D contributions" width="100%" />`;
+  const metricsPath = debouncedUser
+    ? `/api/metrics?${new URLSearchParams({ user: debouncedUser, theme, ...(opts.metricsBio.trim() ? { bio: opts.metricsBio.trim() } : {}), ...(hideBorder ? { hide_border: "true" } : {}), ...(transparent ? { transparent: "true" } : {}) })}`
+    : "";
   const c3dOptions = (light?: boolean) =>
     Object.entries(contrib3dThemes)
       .filter(([, t]) => light === undefined || !!t.light === light)
@@ -256,6 +260,14 @@ export default function WidgetsBuilder() {
             <Toggle label="Hide border" checked={hideBorder} onChange={setHideBorder} />
             <Toggle label="Transparent background" checked={transparent} onChange={setTransparent} />
           </div>
+        </Panel>
+        <Panel title="Metrics card" className="mt-4">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-muted">About me</span>
+            <textarea className={inputCls} rows={3} maxLength={280} value={opts.metricsBio} placeholder="A line or two. Leave empty to hide the section."
+              onChange={(e) => setOpt("metricsBio")(e.target.value)} />
+          </label>
+          <p className="text-xs text-muted">Uses the GitHub card theme above.</p>
         </Panel>
         <Panel title="Terminal cards" className="mt-4">
           <Select label="Palette" value={opts.palette} options={Object.entries(palettes).map(([value, p]) => ({ value, label: p.label }))} onChange={setOpt("palette")} />
@@ -336,6 +348,8 @@ export default function WidgetsBuilder() {
 
       <div className="space-y-4">
         {CARDS.map((c) => <Card key={c.id} title={c.title} desc={c.desc} path={userReady && debouncedUser ? query(c.id) : ""} />)}
+        <Card title="Metrics" desc="Profile summary: activity, community, languages, streaks and the last two weeks."
+          path={userReady && metricsPath ? metricsPath : ""} />
         <Card
           title="3D contributions"
           desc={
