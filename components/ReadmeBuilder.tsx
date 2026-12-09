@@ -332,7 +332,7 @@ function buildMarkdown(s: ReadmeState, bannerQs: string) {
     },
 
     widgets() {
-      if (!user || !(s.streak || s.graph || s.stats || s.languages || s.activity || s.contrib3d)) return;
+      if (!user || !(s.streak || s.graph || s.stats || s.languages || s.activity || s.contrib3d || s.metrics)) return;
       heading("GitHub activity", "widgets");
       if (s.contrib3d) {
         // The chosen theme may be dark or light; its partner is the copy for the other scheme.
@@ -345,6 +345,16 @@ function buildMarkdown(s: ReadmeState, bannerQs: string) {
           s.cardMode === "auto"
             ? `<p><picture><source media="(prefers-color-scheme: dark)" srcset="${url(dark)}" /><img src="${url(light)}" alt="${attr(alt)}" width="100%" /></picture></p>`
             : `<p><img src="${url(s.cardMode === "light" ? light : dark)}" alt="${attr(alt)}" width="100%" /></p>`,
+        );
+      }
+      if (s.metrics) {
+        const bio = s.metricsBio.trim();
+        const url = (theme: string) => api(`metrics?${new URLSearchParams({ user, theme, ...(bio ? { bio } : {}) })}`);
+        const alt = `${user}'s GitHub metrics`;
+        out.push(
+          s.cardMode === "auto"
+            ? `<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="${attr(url("github-dark"))}" /><img src="${attr(url("github-light"))}" alt="${attr(alt)}" width="480" /></picture></p>`
+            : `<p align="center"><img src="${attr(url(s.cardMode === "light" ? "github-light" : "github-dark"))}" alt="${attr(alt)}" width="480" /></p>`,
         );
       }
       if (s.activity) {
@@ -1048,6 +1058,7 @@ function SectionBody({
             <Toggle label={t.languages} checked={s.languages} onChange={(v) => set("languages", v)} />
             <Toggle label={t.activity} checked={s.activity} onChange={(v) => set("activity", v)} />
             <Toggle label={t.contrib3d} checked={s.contrib3d} onChange={(v) => set("contrib3d", v)} />
+            <Toggle label={t.metrics} checked={s.metrics} onChange={(v) => set("metrics", v)} />
           </div>
           {s.contrib3d && (
             <>
@@ -1058,6 +1069,15 @@ function SectionBody({
                 onChange={(v) => set("contrib3dTheme", v)}
               />
               <p className="text-xs text-zinc-500">{t.contrib3dHint}</p>
+            </>
+          )}
+          {s.metrics && (
+            <>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-muted">{t.metricsBio}</span>
+                <textarea className={`${inputCls} min-h-16 resize-y`} maxLength={280} value={s.metricsBio} onChange={(e) => set("metricsBio", e.target.value)} />
+              </label>
+              <p className="text-xs text-zinc-500">{t.metricsHint}</p>
             </>
           )}
           {s.kit !== "off" && <p className="text-xs text-muted">{t.kitWidgetsHint}</p>}

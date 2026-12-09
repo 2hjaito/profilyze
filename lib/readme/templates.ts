@@ -80,6 +80,10 @@ export type ReadmeState = {
   /** The 3D contributions card; its theme is the dark one, the light copy uses the theme's partner. */
   contrib3d: boolean;
   contrib3dTheme: string;
+  /** The Metrics card: a tall profile summary. It follows Light / dark with the GitHub dark and light themes. */
+  metrics: boolean;
+  /** Its "About me" text; the section is left out when empty. */
+  metricsBio: string;
   theme: string;
   // links / closing
   links: Links;
@@ -511,6 +515,8 @@ export const INITIAL: ReadmeState = {
   activity: false,
   contrib3d: false,
   contrib3dTheme: "night-view",
+  metrics: false,
+  metricsBio: "",
   theme: "github-dark",
   links: { website: AUTHOR.site.replace(/^https?:\/\//, ""), github: "", linkedin: "", x: "", youtube: "", email: "" },
   badgeStyle: "for-the-badge",
